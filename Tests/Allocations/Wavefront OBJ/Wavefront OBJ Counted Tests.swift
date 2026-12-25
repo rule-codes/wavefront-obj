@@ -35,10 +35,10 @@
             }
         }
 
-        @Test func `Wavefront.OBJ.File.init(parsing:)`() {
+        @Test func `Wavefront.OBJ.File.init(parsing:isCancelled:skipping:)`() {
             let text = Self.triangle
             // CEILING: for one triangle, the words and numbers of each line, the corners, and the statements as they grow.
-            Self.record("Wavefront.OBJ.File.init(parsing:)", expected: 26) {
+            Self.record("Wavefront.OBJ.File.init(parsing:isCancelled:skipping:)", expected: 26) {
                 do {
                     Benchmark.consume(try Wavefront.OBJ.File(parsing: text))
                 } catch {}
