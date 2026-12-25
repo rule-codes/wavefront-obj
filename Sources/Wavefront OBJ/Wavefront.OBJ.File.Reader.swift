@@ -4,7 +4,7 @@ extension Wavefront.OBJ.File {
         var vertices = 0
         var textures = 0
         var normals = 0
-        var ahead: [(face: Wavefront.OBJ.Face, line: Int)] = []
+        var ahead: [(face: Wavefront.OBJ.Face, line: Int, position: Int)] = []
     }
 }
 
@@ -57,11 +57,11 @@ extension Wavefront.OBJ.File.Reader {
         case "usemtl": return .material(try Self.name(rest))
 
         case "mtllib":
-            guard !words.isEmpty else { throw .argumentCount(0) }
+            guard !words.isEmpty else { throw .name }
             return .libraries(words.map(String.init))
 
         case "s":
-            guard words.count == 1 else { throw .argumentCount(words.count) }
+            guard words.count == 1 else { throw .smoothing(String(rest)) }
             if words[0] == "off" { return .smoothing(.off) }
             guard let group = UInt(words[0]) else { throw .smoothing(String(words[0])) }
             return .smoothing(Wavefront.OBJ.Smoothing(group: group))
@@ -70,19 +70,30 @@ extension Wavefront.OBJ.File.Reader {
         }
     }
 
-    func finish() throws(Wavefront.OBJ.File.Error) {
-        for (face, line) in ahead {
-            for corner in face.corners.vertices {
-                let limits = [
-                    (Int(bitPattern: corner.vertex), vertices),
-                    (corner.texture.map { Int(bitPattern: $0) } ?? -1, textures),
-                    (corner.normal.map { Int(bitPattern: $0) } ?? -1, normals),
-                ]
-                for (position, count) in limits where position >= count {
-                    throw Wavefront.OBJ.File.Error(line: line, reason: .index(position + 1))
-                }
-            }
+    mutating func finish(
+        skipping isSkipped: (Wavefront.OBJ.File.Error) -> Bool
+    ) throws(Wavefront.OBJ.File.Error) {
+        var skipped: Set<Int> = []
+        for (face, line, position) in ahead {
+            guard let index = missing(in: face) else { continue }
+            let error = Wavefront.OBJ.File.Error(line: line, reason: .index(index))
+            guard isSkipped(error) else { throw error }
+            skipped.insert(position)
         }
+        guard !skipped.isEmpty else { return }
+        statements = statements.enumerated().filter { !skipped.contains($0.offset) }.map(\.element)
+    }
+
+    private func missing(in face: Wavefront.OBJ.Face) -> Int? {
+        for corner in face.corners.vertices {
+            let limits = [
+                (Int(bitPattern: corner.vertex), vertices),
+                (corner.texture.map { Int(bitPattern: $0) } ?? -1, textures),
+                (corner.normal.map { Int(bitPattern: $0) } ?? -1, normals),
+            ]
+            for (position, count) in limits where position >= count { return position + 1 }
+        }
+        return nil
     }
 }
 
@@ -100,7 +111,7 @@ extension Wavefront.OBJ.File.Reader {
     }
 
     private static func name(_ rest: Substring) throws(Wavefront.OBJ.File.Error.Reason) -> String {
-        guard !rest.isEmpty else { throw .argumentCount(0) }
+        guard !rest.isEmpty else { throw .name }
         return String(rest)
     }
 
@@ -112,7 +123,7 @@ extension Wavefront.OBJ.File.Reader {
             x: numbers[0],
             y: numbers[1],
             z: numbers[2],
-            weight: numbers.count == 4 || numbers.count == 7 ? numbers[3] : 1,
+            weight: numbers.count == 4 || numbers.count == 7 ? numbers[3] : nil,
             color: color.isEmpty
                 ? nil
                 : Wavefront.OBJ.Vertex.Color(
@@ -141,7 +152,7 @@ extension Wavefront.OBJ.File.Reader {
             corners.append(corner)
         }
         let face = try Self.face(corners)
-        if isAhead { ahead.append((face, line)) }
+        if isAhead { ahead.append((face, line, statements.count)) }
         return face
     }
 

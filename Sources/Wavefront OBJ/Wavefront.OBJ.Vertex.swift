@@ -6,7 +6,7 @@ extension Wavefront.OBJ {
         public var x: Double
         public var y: Double
         public var z: Double
-        public var weight: Double = 1
+        public var weight: Double?
         public var color: Color?
     }
 }

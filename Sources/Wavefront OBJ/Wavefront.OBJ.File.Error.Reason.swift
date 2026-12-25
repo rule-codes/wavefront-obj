@@ -7,6 +7,8 @@ extension Wavefront.OBJ.File.Error {
         case cornerCount(Int)
         case mixedCorners
         case smoothing(String)
+        case name
         case unwritable
+        case cancelled
     }
 }

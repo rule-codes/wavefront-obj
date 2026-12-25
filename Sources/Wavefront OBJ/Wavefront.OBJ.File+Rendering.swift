@@ -10,49 +10,60 @@ extension Wavefront.OBJ.File: CustomStringConvertible {
 }
 
 extension Wavefront.OBJ.Statement: CustomStringConvertible {
-    public var description: String {
+    public var description: String { line { "\($0)" } }
+
+    public func line(number: (Double) -> String) -> String {
         switch self {
-        case .vertex(let vertex): vertex.line
-        case .texture(let texture): texture.line
-        case .normal(let normal): "vn \(normal.i) \(normal.j) \(normal.k)"
-        case .face(let face): face.corners.vertices.reduce(into: "f") { $0 += " \($1.word)" }
-        case .object(let name): "o \(name)"
-        case .groups(let names): names.reduce(into: "g") { $0 += " \($1)" }
-        case .smoothing(let smoothing): smoothing == .off ? "s off" : "s \(smoothing.group)"
-        case .libraries(let names): names.reduce(into: "mtllib") { $0 += " \($1)" }
-        case .material(let name): "usemtl \(name)"
-        case .comment(let text): "#\(text)"
-        case .other(let text): text
+        case .vertex(let vertex):
+            var line = Self.line("v", [vertex.x, vertex.y, vertex.z], number)
+            if let weight = vertex.weight { line += " " + number(weight) }
+            if let color = vertex.color { line += Self.line("", [color.red, color.green, color.blue], number) }
+            return line
+
+        case .texture(let texture):
+            return Self.line("vt", texture.w == 0 ? [texture.u, texture.v] : [texture.u, texture.v, texture.w], number)
+
+        case .normal(let normal): return Self.line("vn", [normal.i, normal.j, normal.k], number)
+
+        case .face(let face):
+            var line = "f"
+            for corner in face.corners.vertices {
+                line += " "
+                corner.append(to: &line)
+            }
+            return line
+
+        case .object(let name): return "o \(name)"
+        case .groups(let names): return names.reduce(into: "g") { $0 += " \($1)" }
+        case .smoothing(let smoothing): return smoothing == .off ? "s off" : "s \(smoothing.group)"
+        case .libraries(let names): return names.reduce(into: "mtllib") { $0 += " \($1)" }
+        case .material(let name): return "usemtl \(name)"
+        case .comment(let text): return "#\(text)"
+        case .other(let text): return text
         }
     }
-}
 
-extension Wavefront.OBJ.Vertex {
-    fileprivate var line: String {
-        var line = "v \(x) \(y) \(z)"
-        if weight != 1 { line += " \(weight)" }
-        if let color { line += " \(color.red) \(color.green) \(color.blue)" }
-        return line
+    private static func line(_ keyword: String, _ numbers: [Double], _ number: (Double) -> String) -> String {
+        numbers.reduce(into: keyword) { line, value in
+            line += " "
+            line += number(value)
+        }
     }
-}
-
-extension Wavefront.OBJ.Texture {
-    fileprivate var line: String { w == 0 ? "vt \(u) \(v)" : "vt \(u) \(v) \(w)" }
 }
 
 extension Wavefront.OBJ.Corner {
-    fileprivate var word: String {
-        let first = Self.number(vertex)
-        return switch (texture, normal) {
-        case (nil, nil): "\(first)"
-        case (let texture?, nil): "\(first)/\(Self.number(texture))"
-        case (nil, let normal?): "\(first)//\(Self.number(normal))"
-        case (let texture?, let normal?): "\(first)/\(Self.number(texture))/\(Self.number(normal))"
-        }
+    fileprivate func append(to line: inout String) {
+        line += Self.number(vertex)
+        guard texture != nil || normal != nil else { return }
+        line += "/"
+        if let texture { line += Self.number(texture) }
+        guard let normal else { return }
+        line += "/"
+        line += Self.number(normal)
     }
 
-    private static func number<Element>(_ index: Index<Element>) -> Int {
+    private static func number<Element>(_ index: Index<Element>) -> String {
         let position = Int(bitPattern: index)
-        return position + 1
+        return String(position + 1)
     }
 }

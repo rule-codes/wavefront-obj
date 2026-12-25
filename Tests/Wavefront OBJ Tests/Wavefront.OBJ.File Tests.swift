@@ -89,7 +89,7 @@ extension `Wavefront.OBJ.File Tests` {
             ("v 1 2 nan", .number("nan")), ("vt", .argumentCount(0)), ("vn 1 2", .argumentCount(2)),
             ("f 1 2", .cornerCount(2)), ("f 1 2 a", .corner("a")), ("f 1 2 3/", .corner("3/")),
             ("f 1 2 3//", .corner("3//")), ("f 1 2 3/1/1/1", .corner("3/1/1/1")), ("s x", .smoothing("x")),
-            ("s", .argumentCount(0)), ("o", .argumentCount(0)), ("usemtl", .argumentCount(0)), ("mtllib", .argumentCount(0)),
+            ("s", .smoothing("")), ("o", .name), ("usemtl", .name), ("mtllib", .name),
         ] as [(String, File.Error.Reason)]
     )
     func `a malformed statement is refused with its line`(line: String, reason: File.Error.Reason) {
@@ -198,5 +198,65 @@ extension `Wavefront.OBJ.File Tests` {
     @Test
     func `the refused statement is named by its line`() {
         #expect(Self.failure { () throws(File.Error) in try File([.object("a"), .groups(["a b"]), .object("c")]) } == Failure(line: 2, reason: .unwritable))
+    }
+}
+
+extension `Wavefront.OBJ.File Tests` {
+    @Test
+    func `a weight of one that is written is told from one that is left out`() throws {
+        let color = Wavefront.OBJ.Vertex.Color(red: 0.1, green: 0.2, blue: 0.3)
+        let file = try File(parsing: "v 1 2 3 1 0.1 0.2 0.3\nv 1 2 3")
+        #expect(file.vertices == [.init(x: 1, y: 2, z: 3, weight: 1, color: color), .init(x: 1, y: 2, z: 3)])
+        #expect(try File(parsing: file.description) == file)
+    }
+
+    @Test
+    func `the caller may skip a faulty line and is told of each one`() throws {
+        var faults: [Failure] = []
+        let text = Self.points + "f 1 2 9 3\nf 1 2\nv 1 x 0\nf 1 2 3\nf 1 2 5\nv 5 5 5\n"
+        let file = try File(
+            parsing: text,
+            skipping: { error in
+                faults.append(Failure(line: error.line, reason: error.reason))
+                return true
+            }
+        )
+        #expect(
+            faults == [
+                Failure(line: 6, reason: .cornerCount(2)),
+                Failure(line: 7, reason: .number("x")),
+                Failure(line: 5, reason: .index(9)),
+            ]
+        )
+        #expect(file.vertices.count == 5)
+        #expect(file.elements.map { $0.face.corners.vertices.map { Int(bitPattern: $0.vertex) } } == [[0, 1, 2], [0, 1, 4]])
+        let strict = Self.failure { () throws(File.Error) in
+            try File(parsing: text, skipping: { $0.reason == .cornerCount(2) })
+        }
+        #expect(strict == Failure(line: 7, reason: .number("x")))
+    }
+
+    @Test
+    func `the caller chooses the form of the numbers of a line`() {
+        let vertex = Wavefront.OBJ.Vertex(x: 1, y: 0.5, z: 0, color: .init(red: 1, green: 0, blue: 0))
+        let compact = { (number: Double) in Int(exactly: number).map(String.init) ?? "\(number)" }
+        #expect(Wavefront.OBJ.Statement.vertex(vertex).line(number: compact) == "v 1 0.5 0 1 0 0")
+        #expect(Wavefront.OBJ.Statement.texture(.init(u: 1, v: 0)).line(number: compact) == "vt 1 0")
+        #expect(Wavefront.OBJ.Statement.normal(.init(i: 0, j: 0, k: 1)).line(number: compact) == "vn 0 0 1")
+    }
+
+    @Test
+    func `reading stops when it is cancelled`() {
+        var asked = 0
+        let failure = Self.failure { () throws(File.Error) in
+            try File(
+                parsing: String(repeating: "v 0 0 0\n", count: 2000),
+                isCancelled: {
+                    asked += 1
+                    return asked == 2
+                }
+            )
+        }
+        #expect(failure == Failure(line: 513, reason: .cancelled))
     }
 }
