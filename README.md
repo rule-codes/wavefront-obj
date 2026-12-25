@@ -11,6 +11,14 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - `.package(url: "https://github.com/rule-codes/wavefront-obj", branch: "main")`
 - `.product(name: "Wavefront OBJ", package: "wavefront-obj")`
 
+Module `Either` here has the same name as the one of pointfreeco/swift-prelude; to use both, write:
+
+`.product(name: "Either", package: "swift-prelude", moduleAliases: ["Either": "PointFreeEither"])`
+
+Module `Tagged` here has the same name as the one of pointfreeco/swift-tagged; to use both, write:
+
+`.product(name: "Tagged", package: "swift-tagged", moduleAliases: ["Tagged": "PointFreeTagged"])`
+
 ## Products
 
 - `Wavefront OBJ` (library)
@@ -26,6 +34,25 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 - tvOS 27
 - watchOS 27
 - visionOS 27
+
+## Interface
+
+### Wavefront_OBJ
+
+- `Wavefront.OBJ` (enum)
+- `Wavefront.OBJ.Corner` (struct)
+- `Wavefront.OBJ.Face` (struct)
+- `Wavefront.OBJ.Face.Error` (enum)
+- `Wavefront.OBJ.File` (struct)
+- `Wavefront.OBJ.File.Element` (struct)
+- `Wavefront.OBJ.File.Error` (struct)
+- `Wavefront.OBJ.File.Error.Reason` (enum)
+- `Wavefront.OBJ.Normal` (struct)
+- `Wavefront.OBJ.Smoothing` (struct)
+- `Wavefront.OBJ.Statement` (enum)
+- `Wavefront.OBJ.Texture` (struct)
+- `Wavefront.OBJ.Vertex` (struct)
+- `Wavefront.OBJ.Vertex.Color` (struct)
 
 ## Notice
 
