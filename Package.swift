@@ -23,6 +23,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/point", branch: "main"),
         .package(url: "https://github.com/rule-codes/polygon", branch: "main"),
         .package(url: "https://github.com/rule-codes/wavefront", branch: "main"),
+        .package(url: "https://github.com/rule-codes/product", branch: "main", traits: ["Macro"]),
     ],
     targets: [
         .target(
@@ -33,6 +34,7 @@ let package = Package(
                 .product(name: "Point", package: "point", condition: .when(traits: ["Mesh"])),
                 .product(name: "Polygon", package: "polygon"),
                 .product(name: "Wavefront", package: "wavefront"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .testTarget(
