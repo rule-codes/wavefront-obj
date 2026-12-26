@@ -1,3 +1,3 @@
 extension Wavefront {
-    @frozen public enum OBJ {}
+    public enum OBJ {}
 }
