@@ -1,5 +1,5 @@
 extension Wavefront.OBJ.File {
-    @frozen public struct Element: Hashable, Sendable {
+    @frozen public struct Element: Hashable {
         public var face: Wavefront.OBJ.Face
         public var object: String?
         public var groups: [String]

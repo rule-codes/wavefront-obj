@@ -1,5 +1,5 @@
 extension Wavefront.OBJ {
-    @frozen public struct Face: Hashable, Sendable {
+    @frozen public struct Face: Hashable {
         public let corners: Polygon<Corner>
 
         public init(_ corners: Polygon<Corner>) throws(Error) {

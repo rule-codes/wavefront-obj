@@ -1,5 +1,5 @@
 extension Wavefront.OBJ {
-    @frozen public struct Texture: Hashable, Sendable {
+    @frozen public struct Texture: Hashable {
         public var u: Double
         public var v: Double
         public var w: Double

@@ -1,5 +1,5 @@
 extension Wavefront.OBJ {
-    @frozen public struct Corner: Hashable, Sendable {
+    @frozen public struct Corner: Hashable {
         public var vertex: Index<Vertex>
         public var texture: Index<Texture>?
         public var normal: Index<Normal>?

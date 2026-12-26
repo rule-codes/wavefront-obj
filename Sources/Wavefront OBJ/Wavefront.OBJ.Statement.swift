@@ -1,5 +1,5 @@
 extension Wavefront.OBJ {
-    @frozen public enum Statement: Hashable, Sendable {
+    @frozen public enum Statement: Hashable {
         case vertex(Vertex)
         case texture(Texture)
         case normal(Normal)

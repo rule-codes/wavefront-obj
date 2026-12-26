@@ -1,5 +1,5 @@
 extension Wavefront.OBJ {
-    @frozen public struct Smoothing: Hashable, Sendable {
+    @frozen public struct Smoothing: Hashable {
         public var group: UInt
 
         public init(group: UInt) { self.group = group }

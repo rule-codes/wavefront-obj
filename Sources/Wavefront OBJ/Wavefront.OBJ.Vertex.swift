@@ -2,7 +2,7 @@ internal import Product_Macro
 
 extension Wavefront.OBJ {
     @Memberwise
-    @frozen public struct Vertex: Hashable, Sendable {
+    @frozen public struct Vertex: Hashable {
         public var x: Double
         public var y: Double
         public var z: Double

@@ -1,5 +1,5 @@
 extension Wavefront.OBJ {
-    @frozen public struct Normal: Hashable, Sendable {
+    @frozen public struct Normal: Hashable {
         public var i: Double
         public var j: Double
         public var k: Double
