@@ -4,7 +4,7 @@ extension Wavefront.OBJ.File {
         var vertices = 0
         var textures = 0
         var normals = 0
-        var ahead: [(face: Wavefront.OBJ.Face, line: Int, position: Int)] = []
+        var ahead: [(number: Int, list: List, line: Int, statement: Int)] = []
     }
 }
 
@@ -18,6 +18,7 @@ extension Wavefront.OBJ.File.Reader {
         do throws(Wavefront.OBJ.File.Error.Reason) {
             statements.append(try statement(keyword, rest, words, of: text, line: line))
         } catch {
+            while ahead.last?.statement == statements.count { _ = ahead.popLast() }
             throw Wavefront.OBJ.File.Error(line: line, reason: error)
         }
     }
@@ -36,20 +37,24 @@ extension Wavefront.OBJ.File.Reader {
             return .vertex(vertex)
 
         case "vt":
-            let numbers = try Self.numbers(words, count: 1...3)
-            textures += 1
-            return .texture(
-                Wavefront.OBJ.Texture(
-                    u: numbers[0],
-                    v: numbers.count > 1 ? numbers[1] : 0,
-                    w: numbers.count > 2 ? numbers[2] : 0
-                )
+            guard words.count >= 1, words.count <= 3 else { throw .argumentCount(words.count) }
+            let texture = Wavefront.OBJ.Texture(
+                u: try Self.number(words[0]),
+                v: words.count > 1 ? try Self.number(words[1]) : 0,
+                w: words.count > 2 ? try Self.number(words[2]) : 0
             )
+            textures += 1
+            return .texture(texture)
 
         case "vn":
-            let numbers = try Self.numbers(words, count: 3...3)
+            guard words.count == 3 else { throw .argumentCount(words.count) }
+            let normal = Wavefront.OBJ.Normal(
+                i: try Self.number(words[0]),
+                j: try Self.number(words[1]),
+                k: try Self.number(words[2])
+            )
             normals += 1
-            return .normal(Wavefront.OBJ.Normal(i: numbers[0], j: numbers[1], k: numbers[2]))
+            return .normal(normal)
 
         case "f": return .face(try face(words, line: line))
         case "g": return .groups(words.map(String.init))
@@ -74,40 +79,29 @@ extension Wavefront.OBJ.File.Reader {
         skipping isSkipped: (Wavefront.OBJ.File.Error) -> Bool
     ) throws(Wavefront.OBJ.File.Error) {
         var skipped: Set<Int> = []
-        for (face, line, position) in ahead {
-            guard let index = missing(in: face) else { continue }
-            let error = Wavefront.OBJ.File.Error(line: line, reason: .index(index))
+        for (number, list, line, statement) in ahead where number > count(of: list) && !skipped.contains(statement) {
+            let error = Wavefront.OBJ.File.Error(line: line, reason: .index(number))
             guard isSkipped(error) else { throw error }
-            skipped.insert(position)
+            skipped.insert(statement)
         }
         guard !skipped.isEmpty else { return }
         statements = statements.enumerated().filter { !skipped.contains($0.offset) }.map(\.element)
     }
 
-    private func missing(in face: Wavefront.OBJ.Face) -> Int? {
-        for corner in face.corners.vertices {
-            let limits = [
-                (Int(bitPattern: corner.vertex), vertices),
-                (corner.texture.map { Int(bitPattern: $0) } ?? -1, textures),
-                (corner.normal.map { Int(bitPattern: $0) } ?? -1, normals),
-            ]
-            for (position, count) in limits where position >= count { return position + 1 }
+    private func count(of list: List) -> Int {
+        switch list {
+        case .vertices: vertices
+        case .textures: textures
+        case .normals: normals
         }
-        return nil
     }
 }
 
 extension Wavefront.OBJ.File.Reader {
 
-    private static func numbers(_ words: [Substring], count: ClosedRange<Int>) throws(Wavefront.OBJ.File.Error.Reason) -> [Double] {
-        guard count.contains(words.count) else { throw .argumentCount(words.count) }
-        var numbers: [Double] = []
-        numbers.reserveCapacity(words.count)
-        for word in words {
-            guard let number = Double(word), number.isFinite else { throw .number(String(word)) }
-            numbers.append(number)
-        }
-        return numbers
+    private static func number(_ word: Substring) throws(Wavefront.OBJ.File.Error.Reason) -> Double {
+        guard let number = Double(word), number.isFinite else { throw .number(String(word)) }
+        return number
     }
 
     private static func name(_ rest: Substring) throws(Wavefront.OBJ.File.Error.Reason) -> String {
@@ -116,20 +110,19 @@ extension Wavefront.OBJ.File.Reader {
     }
 
     private static func vertex(_ words: [Substring]) throws(Wavefront.OBJ.File.Error.Reason) -> Wavefront.OBJ.Vertex {
-        let numbers = try numbers(words, count: 3...7)
-        guard numbers.count != 5 else { throw .argumentCount(5) }
-        let color = numbers.dropFirst(numbers.count < 6 ? numbers.count : numbers.count - 3)
+        let count = words.count
+        guard count >= 3, count <= 7, count != 5 else { throw .argumentCount(count) }
         return Wavefront.OBJ.Vertex(
-            x: numbers[0],
-            y: numbers[1],
-            z: numbers[2],
-            weight: numbers.count == 4 || numbers.count == 7 ? numbers[3] : nil,
-            color: color.isEmpty
+            x: try number(words[0]),
+            y: try number(words[1]),
+            z: try number(words[2]),
+            weight: count > 3 && count != 6 ? try number(words[3]) : nil,
+            color: count < 6
                 ? nil
                 : Wavefront.OBJ.Vertex.Color(
-                    red: color[color.startIndex],
-                    green: color[color.startIndex + 1],
-                    blue: color[color.startIndex + 2]
+                    red: try number(words[count - 3]),
+                    green: try number(words[count - 2]),
+                    blue: try number(words[count - 1])
                 )
         )
     }
@@ -137,23 +130,21 @@ extension Wavefront.OBJ.File.Reader {
     private mutating func face(_ words: [Substring], line: Int) throws(Wavefront.OBJ.File.Error.Reason) -> Wavefront.OBJ.Face {
         var corners: [Wavefront.OBJ.Corner] = []
         corners.reserveCapacity(words.count)
-        var isAhead = false
         for word in words {
             let parts = word.split(separator: "/", omittingEmptySubsequences: false)
-            guard parts.count <= 3, parts.count == 1 || parts.last?.isEmpty == false else { throw .corner(String(word)) }
-            let vertex: Index<Wavefront.OBJ.Vertex> = try Self.index(parts[0], of: vertices, in: word, &isAhead)
-            var corner = Wavefront.OBJ.Corner(vertex: vertex)
+            guard let first = parts.first, parts.count <= 3, parts.count == 1 || parts.last?.isEmpty == false else {
+                throw .corner(String(word))
+            }
+            var corner = Wavefront.OBJ.Corner(vertex: try index(first, of: .vertices, in: word, line: line))
             if parts.count > 1, !parts[1].isEmpty {
-                corner.texture = try Self.index(parts[1], of: textures, in: word, &isAhead)
+                corner.texture = try index(parts[1], of: .textures, in: word, line: line)
             }
             if parts.count > 2 {
-                corner.normal = try Self.index(parts[2], of: normals, in: word, &isAhead)
+                corner.normal = try index(parts[2], of: .normals, in: word, line: line)
             }
             corners.append(corner)
         }
-        let face = try Self.face(corners)
-        if isAhead { ahead.append((face, line, statements.count)) }
-        return face
+        return try Self.face(corners)
     }
 
     private static func face(
@@ -172,16 +163,22 @@ extension Wavefront.OBJ.File.Reader {
         }
     }
 
-    private static func index<Element>(
+    private mutating func index<Element>(
         _ part: Substring,
-        of count: Int,
+        of list: List,
         in word: Substring,
-        _ isAhead: inout Bool
+        line: Int
     ) throws(Wavefront.OBJ.File.Error.Reason) -> Index<Element> {
         guard let number = Int(part) else { throw .corner(String(word)) }
-        guard number != 0, number >= -count else { throw .index(number) }
-        let position = number > 0 ? number - 1 : count + number
-        if position >= count { isAhead = true }
-        return Index(_unchecked: Ordinal(UInt(position)))
+        let count = count(of: list)
+        let size = number.magnitude
+        guard number < 0 else {
+            guard size > 0 else { throw .index(number) }
+            if number > count { ahead.append((number, list, line, statements.count)) }
+            return Index(_unchecked: Ordinal(size - 1))
+        }
+        let (position, isBefore) = count.magnitude.subtractingReportingOverflow(size)
+        guard !isBefore else { throw .index(number) }
+        return Index(_unchecked: Ordinal(position))
     }
 }

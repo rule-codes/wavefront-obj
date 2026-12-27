@@ -63,7 +63,7 @@ extension Wavefront.OBJ.Corner {
     }
 
     private static func number<Element>(_ index: Index<Element>) -> String {
-        let position = Int(bitPattern: index)
-        return String(position + 1)
+        let position = UInt64(index)
+        return position < .max ? String(position + 1) : String(UInt128(position) + 1)
     }
 }

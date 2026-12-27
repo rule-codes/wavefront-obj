@@ -12,12 +12,7 @@
                 )
             }
             for face in mesh.faces {
-                let corners = face.map { Wavefront.OBJ.Corner(vertex: Index(_unchecked: $0.underlying)) }
-                do throws(Wavefront.OBJ.Face.Error) {
-                    statements.append(.face(try Wavefront.OBJ.Face(corners)))
-                } catch {
-                    throw Error(line: statements.count + 1, reason: .mixedCorners)
-                }
+                statements.append(.face(Wavefront.OBJ.Face(vertices: face.map { Index(_unchecked: $0.underlying) })))
             }
             try self.init(statements)
         }

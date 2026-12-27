@@ -85,7 +85,8 @@ extension `Wavefront.OBJ.File Tests` {
 
     @Test(
         arguments: [
-            ("v 1 2", .argumentCount(2)), ("v 1 2 3 4 5", .argumentCount(5)), ("v 1 2 x", .number("x")),
+            ("v 1 2", .argumentCount(2)), ("v 1 2 3 4 5", .argumentCount(5)), ("v 1 2 3 4 x", .argumentCount(5)),
+            ("v 1 2 x", .number("x")),
             ("v 1 2 nan", .number("nan")), ("vt", .argumentCount(0)), ("vn 1 2", .argumentCount(2)),
             ("f 1 2", .cornerCount(2)), ("f 1 2 a", .corner("a")), ("f 1 2 3/", .corner("3/")),
             ("f 1 2 3//", .corner("3//")), ("f 1 2 3/1/1/1", .corner("3/1/1/1")), ("s x", .smoothing("x")),
@@ -234,6 +235,34 @@ extension `Wavefront.OBJ.File Tests` {
             try File(parsing: text, skipping: { $0.reason == .cornerCount(2) })
         }
         #expect(strict == Failure(line: 7, reason: .number("x")))
+    }
+
+    @Test
+    func `a refused face that names a later vertex leaves the next statement alone`() throws {
+        var faults: [Failure] = []
+        let file = try File(
+            parsing: Self.points + "f 1 9 8 x\no Box\nf 1 8 9\nf 1 2 5\nv 5 5 5\n",
+            skipping: { error in
+                faults.append(Failure(line: error.line, reason: error.reason))
+                return true
+            }
+        )
+        #expect(faults == [Failure(line: 5, reason: .corner("x")), Failure(line: 7, reason: .index(8))])
+        #expect(file.elements.map(\.object) == ["Box"])
+        #expect(file.vertices.count == 5)
+    }
+
+    @Test(
+        arguments: [
+            (0, "1"), (UInt(Int.max) - 1, "9223372036854775807"), (UInt(Int.max), "9223372036854775808"),
+            (.max - 1, "18446744073709551615"), (.max, "18446744073709551616"),
+        ] as [(UInt, String)]
+    )
+    func `a corner is written with the number after its position, up to the largest`(position: UInt, number: String) throws {
+        let corner = Wavefront.OBJ.Corner(vertex: Index(_unchecked: Ordinal(position)))
+        let face = Wavefront.OBJ.Statement.face(try Wavefront.OBJ.Face(Polygon(vertices: [corner, corner, corner])))
+        #expect(face.description == "f \(number) \(number) \(number)")
+        #expect(throws: File.Error.self) { try File([face]) }
     }
 
     @Test
